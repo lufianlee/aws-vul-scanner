@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aws-vul-scanner"
+version = "0.1.0"
+description = "AWS Organization vulnerability scanner powered by Amazon Bedrock LLM"
+requires-python = ">=3.11"
+dependencies = [
+    "boto3>=1.35",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "typer[all]>=0.12",
+    "rich>=13.0",
+    "jinja2>=3.1",
+    "structlog>=24.0",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "moto[all]>=5.0",
+    "ruff>=0.8",
+    "mypy>=1.13",
+]
+
+[project.scripts]
+aws-vul-scanner = "aws_vul_scanner.cli.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aws_vul_scanner"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120

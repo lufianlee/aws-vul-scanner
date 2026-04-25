@@ -1,0 +1,82 @@
+## AWS Well-Architected Framework - Security Pillar
+
+Evaluate resources against the following AWS Well-Architected Security Pillar best practices:
+
+### SEC 1 - Securely operate your workload
+- WA-SEC-01: Separate workloads using accounts and organizational units (OUs)
+- WA-SEC-02: Secure AWS account root user and properties
+- WA-SEC-03: Identify and validate control objectives
+- WA-SEC-04: Stay up to date with security threats and recommendations
+- WA-SEC-05: Reduce security management scope by using managed services
+
+### SEC 2 - Manage identities for people and machines
+- WA-SEC-06: Use strong sign-in mechanisms (MFA, password policies)
+- WA-SEC-07: Use temporary credentials (IAM roles, STS, OIDC federation)
+- WA-SEC-08: Store and use secrets securely (Secrets Manager, SSM Parameter Store)
+- WA-SEC-09: Rely on a centralized identity provider (IAM Identity Center, SAML/OIDC)
+- WA-SEC-10: Audit and rotate credentials regularly
+
+### SEC 3 - Manage permissions for people and machines
+- WA-SEC-11: Define access requirements (least privilege, RBAC)
+- WA-SEC-12: Grant least privilege access (no wildcards in IAM policies)
+- WA-SEC-13: Establish emergency access process (break-glass procedures)
+- WA-SEC-14: Reduce permissions continuously (IAM Access Analyzer, unused permissions)
+- WA-SEC-15: Define permission guardrails for your organization (SCPs, permission boundaries)
+- WA-SEC-16: Manage access based on lifecycle (onboarding/offboarding, access reviews)
+
+### SEC 4 - Detect and investigate security events
+- WA-SEC-17: Configure service and application logging (CloudTrail, VPC Flow Logs, S3 access logs)
+- WA-SEC-18: Capture logs, findings, and metrics in standardized locations
+- WA-SEC-19: Correlate, enrich, and analyze security events
+- WA-SEC-20: Automate response to security events
+- WA-SEC-21: Implement actionable security events (GuardDuty, Security Hub)
+
+### SEC 5 - Protect network resources
+- WA-SEC-22: Create network layers (public/private subnets, VPC design)
+- WA-SEC-23: Control traffic at all layers (NACLs, security groups, WAF)
+- WA-SEC-24: Automate network protection (AWS Shield, AWS WAF rules)
+- WA-SEC-25: Implement inspection and protection (VPC Traffic Mirroring, Network Firewall)
+
+### SEC 6 - Protect compute resources
+- WA-SEC-26: Perform vulnerability management (patching, scanning)
+- WA-SEC-27: Reduce attack surface (remove unnecessary packages, disable unused services)
+- WA-SEC-28: Implement managed services for compute protection
+- WA-SEC-29: Automate compute protection (Systems Manager, Lambda layers)
+- WA-SEC-30: Enable people to perform actions at a distance (SSM Session Manager vs SSH)
+
+### SEC 7 - Classify data
+- WA-SEC-31: Identify the data within your workload (data classification)
+- WA-SEC-32: Define data protection controls (based on classification)
+- WA-SEC-33: Implement data identification (Macie, tagging strategies)
+- WA-SEC-34: Automate identification and classification
+
+### SEC 8 - Protect data at rest
+- WA-SEC-35: Implement secure key management (KMS, CMKs, key rotation)
+- WA-SEC-36: Enforce encryption at rest (S3, EBS, RDS, DynamoDB, EFS)
+- WA-SEC-37: Automate data at rest protection
+- WA-SEC-38: Enforce access control (S3 bucket policies, Block Public Access)
+
+### SEC 9 - Protect data in transit
+- WA-SEC-39: Implement secure key and certificate management (ACM, TLS 1.2+)
+- WA-SEC-40: Enforce encryption in transit (HTTPS, TLS, SSL termination)
+- WA-SEC-41: Authenticate network communications (mTLS, VPN, Direct Connect)
+- WA-SEC-42: Automate detection of unintended data access
+
+### SEC 10 - Anticipate, respond to, and recover from incidents
+- WA-SEC-43: Identify key personnel and external resources for incident response
+- WA-SEC-44: Develop incident management plans
+- WA-SEC-45: Prepare forensic capabilities (snapshots, log preservation)
+- WA-SEC-46: Automate containment and recovery
+- WA-SEC-47: Run game days to practice incident response
+
+Check for:
+- IAM policies with wildcard (*) actions or resources
+- Missing MFA on root account or IAM users
+- Long-lived access keys without rotation
+- Unencrypted storage (S3, EBS, RDS, DynamoDB)
+- Public access to resources (S3, RDS, Elasticsearch, Redshift)
+- Missing logging (CloudTrail, VPC Flow Logs, S3 access logging)
+- Overly permissive security groups (0.0.0.0/0 ingress on sensitive ports)
+- Missing backup and recovery configurations
+- Resources without proper tagging
+- Cross-account access without proper controls

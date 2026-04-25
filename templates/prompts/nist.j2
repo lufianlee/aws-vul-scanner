@@ -1,0 +1,79 @@
+## NIST SP 800-53 Rev 5 - Security and Privacy Controls
+
+Evaluate resources against relevant NIST 800-53 control families:
+
+### AC - Access Control
+- AC-2: Account Management - Ensure IAM users, roles, and groups are properly managed, unused accounts disabled
+- AC-3: Access Enforcement - Ensure resource-based and identity-based policies enforce authorized access
+- AC-4: Information Flow Enforcement - Ensure VPC security groups, NACLs, and VPC endpoints control data flow
+- AC-5: Separation of Duties - Ensure no single IAM identity has excessive cross-functional permissions
+- AC-6: Least Privilege - Ensure IAM policies follow least privilege (no wildcard actions/resources, no AdministratorAccess)
+- AC-7: Unsuccessful Logon Attempts - Ensure account lockout via Cognito or IAM policy
+- AC-17: Remote Access - Ensure secure remote access (SSM Session Manager over SSH, VPN endpoints)
+- AC-20: Use of External Systems - Ensure cross-account access is properly controlled with external IDs
+
+### AT - Awareness and Training
+- AT-1: Policy and Procedures - Ensure security policies are documented (AWS Config rules as evidence)
+
+### AU - Audit and Accountability
+- AU-2: Event Logging - Ensure CloudTrail, VPC Flow Logs, S3 access logs, RDS audit logs are enabled
+- AU-3: Content of Audit Records - Ensure logs contain sufficient detail (CloudTrail data events, management events)
+- AU-6: Audit Record Review - Ensure CloudWatch alarms, GuardDuty, and Security Hub are configured for log analysis
+- AU-8: Time Stamps - Ensure NTP synchronization (Amazon Time Sync Service usage)
+- AU-9: Protection of Audit Information - Ensure CloudTrail logs are encrypted, stored in protected S3 buckets, with MFA delete
+- AU-11: Audit Record Retention - Ensure log retention policies are configured (CloudWatch log retention, S3 lifecycle)
+- AU-12: Audit Record Generation - Ensure comprehensive logging across all services and regions
+
+### CA - Assessment, Authorization, and Monitoring
+- CA-7: Continuous Monitoring - Ensure AWS Config, GuardDuty, Security Hub, and Inspector are enabled
+
+### CM - Configuration Management
+- CM-2: Baseline Configuration - Ensure EC2 instances use approved AMIs, Systems Manager for configuration management
+- CM-6: Configuration Settings - Ensure secure defaults (S3 Block Public Access, EBS default encryption, IMDSv2)
+- CM-7: Least Functionality - Ensure security groups restrict ports to minimum required
+- CM-8: System Component Inventory - Ensure resource tagging and AWS Config recording for asset inventory
+
+### CP - Contingency Planning
+- CP-6: Alternate Storage Site - Ensure cross-region replication for critical data
+- CP-9: System Backup - Ensure AWS Backup plans, RDS automated backups, S3 versioning
+- CP-10: System Recovery and Reconstitution - Ensure disaster recovery capabilities (multi-AZ, multi-region)
+
+### IA - Identification and Authentication
+- IA-2: Identification and Authentication (Organizational Users) - Ensure MFA for all IAM users, root account
+- IA-3: Device Identification and Authentication - Ensure instance identity via instance profiles and IAM roles
+- IA-4: Identifier Management - Ensure unique identifiers, no shared accounts
+- IA-5: Authenticator Management - Ensure strong password policies, access key rotation, certificate management
+
+### IR - Incident Response
+- IR-4: Incident Handling - Ensure GuardDuty findings trigger automated response via EventBridge/Lambda
+- IR-5: Incident Monitoring - Ensure Security Hub aggregates findings from multiple sources
+- IR-6: Incident Reporting - Ensure SNS notifications for security events
+
+### MP - Media Protection
+- MP-5: Media Transport - Ensure encryption of data in transit (TLS 1.2+, HTTPS enforcement)
+
+### PE - Physical and Environmental Protection
+- PE-3: Physical Access Control - AWS responsibility (shared responsibility model), verify customer-side controls
+
+### RA - Risk Assessment
+- RA-5: Vulnerability Monitoring and Scanning - Ensure Amazon Inspector, GuardDuty, or equivalent scanning is enabled
+
+### SA - System and Services Acquisition
+- SA-9: External System Services - Ensure third-party integrations are properly secured (cross-account, VPC endpoints)
+
+### SC - System and Communications Protection
+- SC-7: Boundary Protection - Ensure VPC architecture with public/private subnets, NAT gateways, VPC endpoints
+- SC-8: Transmission Confidentiality and Integrity - Ensure TLS/HTTPS everywhere (ALB/NLB listeners, CloudFront, API Gateway)
+- SC-12: Cryptographic Key Establishment and Management - Ensure KMS key management, key rotation, proper key policies
+- SC-13: Cryptographic Protection - Ensure AES-256 or equivalent encryption for data at rest
+- SC-23: Session Authenticity - Ensure secure session management (Cognito, ALB authentication)
+- SC-28: Protection of Information at Rest - Ensure encryption at rest for all storage services
+
+### SI - System and Information Integrity
+- SI-2: Flaw Remediation - Ensure auto-patching (RDS minor version upgrade, SSM Patch Manager)
+- SI-3: Malicious Code Protection - Ensure GuardDuty Malware Protection is enabled
+- SI-4: System Monitoring - Ensure comprehensive monitoring (CloudWatch, GuardDuty, VPC Flow Logs)
+- SI-5: Security Alerts and Advisories - Ensure AWS Health Dashboard integration
+- SI-7: Software, Firmware, and Information Integrity - Ensure code signing, verified AMIs, ECR image scanning
+
+Reference exact NIST control IDs (e.g., "NIST AC-6", "NIST SC-8") in each finding.

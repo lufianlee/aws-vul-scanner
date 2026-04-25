@@ -1,0 +1,80 @@
+## Offensive Security / Penetration Testing Perspective
+
+Evaluate resources from the perspective of an experienced AWS penetration tester and red team operator. Think like an attacker: how would you exploit each misconfiguration to achieve your objectives?
+
+### Initial Access
+Analyze each resource for initial access opportunities:
+- **Public exposure**: Are any resources directly reachable from the internet? (Public S3 buckets, public RDS, internet-facing ALBs with no WAF, open security groups)
+- **Credential exposure**: Are there any hardcoded credentials, long-lived access keys, or secrets in environment variables?
+- **SSRF vectors**: Can any web-facing resource be used to access the Instance Metadata Service (IMDS)? Is IMDSv1 enabled?
+- **Unauthenticated endpoints**: Are there API Gateway endpoints, Lambda function URLs, or S3 pre-signed URL generation without proper authentication?
+- **Supply chain**: Are there ECR repositories without image scanning? Lambda layers from untrusted sources?
+
+### Privilege Escalation
+Identify IAM misconfigurations that enable privilege escalation:
+- **iam:PassRole abuse**: Can any role pass a more privileged role to a service (Lambda, EC2, ECS, Glue)?
+- **iam:CreatePolicy / iam:AttachPolicy**: Can any identity create or attach policies to escalate their own privileges?
+- **iam:CreateLoginProfile / iam:CreateAccessKey**: Can any identity create credentials for other users?
+- **sts:AssumeRole chains**: Can roles be chained to reach higher-privilege roles? Are trust policies overly broad?
+- **Lambda code update**: Can any identity update Lambda function code to execute arbitrary code with the function's role?
+- **EC2 instance profile abuse**: Can an attacker modify instance profiles or launch instances with privileged roles?
+- **Glue/EMR/SageMaker role abuse**: Can data processing services be used to execute code with their service roles?
+- **CloudFormation stack update**: Can stack updates be used to create resources with elevated privileges?
+- **SSM document execution**: Can SSM run commands be used to execute code on EC2 instances?
+
+### Lateral Movement
+Identify paths for moving between resources and accounts:
+- **VPC peering**: Are there VPC peering connections with overly permissive route tables?
+- **Security group references**: Do security groups reference other security groups that could enable movement?
+- **Cross-account roles**: Are there cross-account assume-role configurations with weak controls (no external ID, broad principal)?
+- **Shared resources**: Are there shared S3 buckets, SNS topics, SQS queues that could be used as pivot points?
+- **Service VPC endpoints**: Do VPC endpoints expose services that could be abused?
+- **Transit Gateway**: Are transit gateway route tables overly permissive?
+- **SSM Session Manager**: Can SSM be used to access EC2 instances without SSH keys?
+- **ECS/EKS container escape**: Can container configurations lead to host access?
+
+### Data Exfiltration
+Identify data exposure and exfiltration paths:
+- **S3 bucket policies**: Do any bucket policies allow unauthorized access or cross-account access?
+- **RDS snapshots**: Are any RDS or EBS snapshots shared publicly or cross-account?
+- **AMI sharing**: Are any AMIs shared publicly?
+- **CloudWatch Logs**: Are there sensitive data in log groups with broad access?
+- **DynamoDB streams**: Can DynamoDB streams be accessed to capture data changes?
+- **Kinesis streams**: Are Kinesis data streams accessible without proper authorization?
+- **S3 replication**: Could S3 replication rules be abused to copy data to attacker-controlled buckets?
+- **DNS exfiltration**: Are VPC DNS settings configured to prevent DNS-based exfiltration?
+- **VPC flow logs gaps**: Are there network paths not covered by flow logs where data could be exfiltrated?
+
+### Persistence
+Identify mechanisms an attacker could use to maintain access:
+- **IAM backdoor users/roles**: Could an attacker create additional IAM users or roles for persistent access?
+- **Lambda backdoors**: Could Lambda functions be modified to include backdoor code?
+- **EC2 key pairs**: Are there unused or unrotated key pairs that could provide persistent SSH access?
+- **SSM documents**: Could custom SSM documents be registered for persistent command execution?
+- **CloudWatch Events/EventBridge rules**: Could new rules be created to trigger attacker-controlled Lambda functions?
+- **S3 event notifications**: Could bucket notifications be modified to send data to external endpoints?
+- **STS federation**: Could federation tokens or SAML assertions be used for persistent access?
+- **SNS subscriptions**: Could SNS subscriptions be added to receive copies of notifications?
+
+### Impact / Destruction
+Assess potential for destructive actions:
+- **Resource deletion**: Are there missing deletion protections (RDS deletion protection, S3 MFA delete, CloudFormation termination protection)?
+- **Ransomware**: Could an attacker encrypt S3 objects with their own KMS key?
+- **Service disruption**: Could security group or NACL modifications cause outages?
+- **Cryptomining**: Could EC2 launch permissions be abused for cryptomining?
+- **Account lockout**: Could IAM policy modifications lock out legitimate users?
+
+### AWS-Specific Attack Techniques
+Reference known AWS attack techniques:
+- Pacu framework modules (e.g., iam__privesc_scan, s3__download_bucket)
+- CloudGoat attack scenarios
+- Rhino Security Labs research
+- AWS-specific MITRE ATT&CK techniques
+- Capital One breach patterns (SSRF -> IMDS -> credential theft)
+- SolarWinds-style supply chain considerations
+
+For each vulnerability found from the offensive perspective, describe:
+1. The specific exploitation technique an attacker would use
+2. The tools they might use (e.g., aws cli, pacu, prowler, ScoutSuite)
+3. The impact if successfully exploited
+4. Whether the exploitation would be detected by current logging/monitoring

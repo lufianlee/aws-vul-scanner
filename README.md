@@ -1,0 +1,253 @@
+# AWS Vulnerability Scanner
+
+Amazon Bedrock LLM 기반 AWS 환경 전체 자원 취약점 스캐너. AWS Organization 내 모든 계정, 모든 리전의 자원을 수집하고, Bedrock (Claude) 을 이용해 구성 취약점·공격 체이닝·offensive 공격 벡터를 분석합니다.
+
+## 주요 기능
+
+- **전체 자원 수집**: 19개 서비스 (IAM, S3, EC2, VPC, RDS, Lambda, CloudTrail, KMS, Secrets Manager, ECS, EKS, CloudFront, SNS, SQS, DynamoDB, ELB, Route53, API Gateway, GuardDuty)
+- **AWS Organization 지원**: 개별 계정 모드 + Organization 모드 (assume role 기반 멤버 계정 순회)
+- **Bedrock LLM 취약점 분석**: Claude Sonnet 4.6 기반, 6가지 보안 기준 적용
+  - AWS Well-Architected Framework
+  - OWASP Cloud-Native Security
+  - CIS AWS Foundations Benchmark v3.0
+  - NIST SP 800-53 Rev 5
+  - CSA Cloud Controls Matrix v4
+  - Offensive Security (MITRE ATT&CK Cloud, Pacu, CloudGoat)
+- **공격 체이닝 탐지**: privilege escalation, lateral movement, data exfiltration, persistence, ransomware 경로 자동 식별
+- **출력 포맷**: CSV (계정별 자원 인벤토리), JSON, HTML 보고서, S3 업로드
+- **두 가지 인터페이스**: FastAPI 웹 API + Typer CLI
+- **필터링**: 리전, 서비스, 서비스:리소스타입 단위 include/exclude
+- **동시성**: 모든 서비스 배치를 asyncio 병렬 실행
+
+## 설치
+
+```bash
+python3.11+ -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+## 사용법
+
+### CLI
+
+```bash
+# 단일 계정 전체 자원 스캔
+aws-vul-scanner scan run
+
+# Organization 전체 스캔 (각 계정에 지정한 role 로 assume)
+aws-vul-scanner scan run --mode organization --role-name OrganizationAccountAccessRole
+
+# 특정 리전/서비스만
+aws-vul-scanner scan run --regions ap-northeast-2,us-east-1 --services s3,iam,ec2
+
+# 특정 서비스 / 리소스 타입 제외
+aws-vul-scanner scan run --exclude-services iam,vpc
+aws-vul-scanner scan run --exclude-resource-types iam:role,ec2:subnet
+
+# S3 업로드
+aws-vul-scanner scan run --s3 --s3-bucket my-scan-results
+
+# 지원 서비스/리전/계정 조회
+aws-vul-scanner list services
+aws-vul-scanner list regions
+aws-vul-scanner list accounts
+
+# 저장된 결과 재내보내기
+aws-vul-scanner export csv   reports/<scan-id>
+aws-vul-scanner export json  reports/<scan-id>
+aws-vul-scanner export html  reports/<scan-id>
+aws-vul-scanner export s3    reports/<scan-id> --bucket my-bucket
+```
+
+### FastAPI
+
+```bash
+uvicorn aws_vul_scanner.api.app:create_app --factory --port 8000
+```
+
+| Method | Path | 설명 |
+|--------|------|------|
+| POST | `/scans` | 스캔 시작 (body: mode, accounts, regions, services, exclude_services, exclude_resource_types, standards) |
+| GET | `/scans/{scan_id}` | 스캔 상태 조회 |
+| GET | `/resources/{scan_id}?service=&region=` | 자원 목록 |
+| GET | `/findings/{scan_id}?severity=&standard=` | 취약점 목록 |
+| GET | `/findings/{scan_id}/attack-chains` | 공격 체이닝 |
+| POST | `/exports/{scan_id}/{csv\|json\|html\|s3}` | 결과 내보내기 |
+
+### 환경 변수 (설정)
+
+| 변수 | 기본값 | 설명 |
+|------|--------|------|
+| `AWS_PROFILE` | - | AWS 프로파일 이름 |
+| `AWS_REGION` | `ap-northeast-2` | 기본 리전 |
+| `SCANNER_MODE` | `single` | `single` 또는 `organization` |
+| `SCANNER_ORG_ROLE_NAME` | `OrganizationAccountAccessRole` | Assume role 이름 |
+| `SCANNER_BEDROCK_MODEL_ID` | `anthropic.claude-sonnet-4-20250514-v1:0` | Bedrock 모델 ID |
+| `SCANNER_BEDROCK_REGION` | `us-east-1` | Bedrock 리전 |
+| `SCANNER_S3_BUCKET` | - | 결과 업로드 버킷 |
+| `SCANNER_S3_PREFIX` | `scans` | S3 prefix |
+| `SCANNER_STANDARDS` | `well_architected,owasp,cis,nist,csa,offensive` | 보안 기준 |
+| `SCANNER_EXCLUDE_SERVICES` | - | 제외할 서비스 (`iam,vpc`) |
+| `SCANNER_EXCLUDE_RESOURCE_TYPES` | - | 제외할 리소스 타입 (`iam:role,ec2:subnet`) |
+| `SCANNER_MAX_CONCURRENT_BEDROCK` | `10` | Bedrock 동시 요청 수 |
+| `SCANNER_LOG_LEVEL` | `INFO` | 로그 레벨 |
+
+## 출력 형식
+
+```
+reports/<scan-id>/
+├── resources_<account-id>.csv     # 계정별 자원 인벤토리
+├── findings.json                   # 전체 findings (Pydantic 스키마)
+└── report.html                     # 시각화된 HTML 보고서
+```
+
+### Finding 스키마
+
+```json
+{
+  "finding_id": "uuid",
+  "resource_id": "arn:...",
+  "account_id": "199103129564",
+  "region": "us-east-1",
+  "service": "s3",
+  "severity": "CRITICAL|HIGH|MEDIUM|LOW|INFO",
+  "title": "...",
+  "description": "...",
+  "standards": ["CIS 2.1.5", "NIST AC-3"],
+  "recommendation": "...",
+  "attack_vector": "...",
+  "evidence": { ... }
+}
+```
+
+### AttackChain 스키마
+
+```json
+{
+  "chain_id": "uuid",
+  "account_id": "199103129564",
+  "title": "Public S3 to Admin Privilege Escalation",
+  "severity": "CRITICAL",
+  "description": "...",
+  "steps": [
+    {"order": 1, "service": "s3", "resource_id": "...", "action": "Access public bucket", "description": "..."},
+    {"order": 2, "service": "iam", "resource_id": "...", "action": "Use leaked credentials", "description": "..."}
+  ],
+  "affected_resources": ["arn:...", "arn:..."],
+  "mitigation": "..."
+}
+```
+
+## 아키텍처
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  CLI (Typer)              FastAPI                       │
+└────────────┬──────────────────────┬─────────────────────┘
+             │                      │
+             ▼                      ▼
+┌─────────────────────────────────────────────────────────┐
+│                      Scanner                            │
+│  1. SessionFactory (single / assume-role org)           │
+│  2. Collectors (19 services, per-region)                │
+│  3. ResourceAnalyzer (Bedrock concurrent batches)       │
+│  4. AttackChainAnalyzer (cross-resource correlation)    │
+│  5. Exporters (CSV / JSON / HTML / S3)                  │
+└─────────────────────────────────────────────────────────┘
+             │
+             ├──▶ Amazon Bedrock (Claude Sonnet 4.6)
+             │      - system prompt: base_analysis.j2
+             │      - per-standard: well_architected, owasp, cis, nist, csa, offensive
+             │      - attack_chain: attack_chain.j2
+             │
+             └──▶ AWS APIs (boto3, per account/region)
+```
+
+## 프로젝트 구조
+
+```
+src/aws_vul_scanner/
+├── __init__.py                         # 패키지 버전
+├── __main__.py                         # python -m 엔트리
+├── config.py                           # Pydantic settings
+├── models.py                           # Resource, Finding, AttackChain, ScanResult
+├── exceptions.py                       # 커스텀 예외
+├── scanner.py                          # 오케스트레이터
+│
+├── aws/
+│   ├── session.py                      # single / org assume role
+│   ├── organizations.py                # Organizations list_accounts
+│   └── sts.py                          # AssumeRole
+│
+├── collectors/
+│   ├── base.py                         # BaseCollector ABC
+│   ├── __init__.py                     # registry
+│   └── {iam,s3,ec2,vpc,rds,lambda_,cloudtrail,kms,secretsmanager,
+│        ecs,eks,cloudfront,sns,sqs,dynamodb,elb,route53,apigateway,
+│        guardduty}.py
+│
+├── analyzers/
+│   ├── bedrock_client.py               # Bedrock invoke wrapper + retry
+│   ├── analyzer.py                     # 배치 병렬 실행 + 필터
+│   ├── attack_chain.py                 # 계정별 공격 체이닝 분석
+│   ├── prompt_templates.py             # Jinja2 프롬프트 로더
+│   └── standards.py                    # 보안 기준 enum
+│
+├── exporters/
+│   ├── csv_exporter.py
+│   ├── json_exporter.py
+│   ├── html_exporter.py
+│   └── s3_uploader.py
+│
+├── api/                                # FastAPI
+│   ├── app.py                          # app factory
+│   ├── schemas.py                      # 요청/응답 모델
+│   ├── dependencies.py                 # DI
+│   └── routers/
+│       ├── scans.py
+│       ├── resources.py
+│       ├── findings.py
+│       └── exports.py
+│
+├── cli/                                # Typer
+│   ├── main.py
+│   ├── scan_cmd.py
+│   ├── export_cmd.py
+│   └── list_cmd.py
+│
+└── utils/
+    ├── logging.py                      # structlog
+    ├── pagination.py                   # AWS paginator helper
+    └── rate_limiter.py                 # asyncio Semaphore
+```
+
+## 필요한 IAM 권한
+
+### 단일 계정 모드
+대부분 서비스에 대한 `Describe*`, `Get*`, `List*` 권한. AWS 관리형 정책 `ReadOnlyAccess` 권장.
+
+### Organization 모드
+- 마스터 계정: `organizations:ListAccounts`, `sts:AssumeRole`
+- 멤버 계정: `ReadOnlyAccess`를 가진 role (기본: `OrganizationAccountAccessRole`)
+
+### Bedrock
+`bedrock:InvokeModel` 권한 + 해당 리전의 Claude 모델 엑세스 활성화.
+
+## 테스트
+
+```bash
+pytest tests/
+```
+
+47개 단위/통합 테스트 (collectors 제외, 모델·exporter·analyzer·API·CLI).
+
+## 제한 사항
+
+- **Bedrock 일일 토큰 쿼터**: 수백 개 자원 분석 시 `ThrottlingException` (Too many tokens per day) 발생 가능. 동시성을 낮추거나, 리전을 전환하거나 (us-west-2, us-east-2 등), 서비스/리소스 타입을 제외하세요.
+- **대규모 환경**: IAM 역할이 수백 개인 경우 `--exclude-resource-types iam:role` 로 속도 최적화. AWS service-linked role은 기본 자동 제외.
+- **Bedrock 모델 접근**: 사용하려는 리전에서 Anthropic Claude 모델 활성화가 필요합니다.
+
+## 라이센스
+
+MIT

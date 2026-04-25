@@ -1,0 +1,100 @@
+## OWASP Cloud-Native Application Security Top 10
+
+Evaluate resources against the OWASP Cloud Security guidance:
+
+### C01 - Insecure Cloud, Container, or Orchestration Configuration
+- Misconfigured cloud services with default or weak settings
+- Overly permissive IAM policies, security groups, or NACLs
+- Default credentials left in place
+- Publicly accessible management interfaces (RDS, Elasticsearch, Redshift admin)
+- Unrestricted API Gateway endpoints without authentication
+- Lambda functions with excessive permissions
+- Container images running as root
+- ECS/EKS clusters with privileged containers
+
+### C02 - Injection Flaws (Cloud Context)
+- Lambda environment variables containing secrets in plaintext
+- SQL injection via poorly configured RDS proxy rules
+- SSM documents with injectable parameters
+- CloudFormation templates with unsanitized parameters
+- Step Functions with injectable input paths
+- API Gateway without input validation or request validators
+
+### C03 - Improper Authentication & Authorization
+- IAM users without MFA
+- Cross-account role assumptions without external ID
+- Cognito user pools with weak password policies
+- API keys used instead of IAM authentication
+- Missing resource-based policies on S3, SQS, SNS, Lambda
+- Overly broad assume-role trust policies
+- Service-linked roles with excessive permissions
+
+### C04 - Insufficient Logging & Monitoring
+- CloudTrail disabled or not covering all regions
+- VPC Flow Logs not enabled
+- S3 server access logging disabled
+- Load balancer access logging disabled
+- GuardDuty not enabled
+- CloudWatch alarms not configured for security events
+- RDS audit logging not enabled
+- No centralized log aggregation
+
+### C05 - Insecure Secrets Management
+- Hardcoded credentials in Lambda environment variables
+- Secrets stored in SSM Parameter Store without encryption (Standard vs SecureString)
+- KMS keys without rotation enabled
+- IAM access keys older than 90 days
+- Secrets in CloudFormation/Terraform state files
+- Database passwords in RDS configuration visible in console
+- API keys exposed in API Gateway stage variables
+
+### C06 - Insecure or Missing Encryption
+- S3 buckets without default encryption
+- EBS volumes without encryption
+- RDS instances without encryption at rest
+- DynamoDB tables without encryption
+- SNS topics without server-side encryption
+- SQS queues without server-side encryption
+- Elasticsearch domains without encryption at rest/in transit
+- Data in transit without TLS (HTTP listeners, unencrypted endpoints)
+- CloudFront distributions without HTTPS enforcement
+- ELB listeners using outdated TLS policies
+
+### C07 - Broken Access Control
+- S3 buckets with public ACLs or public bucket policies
+- S3 Block Public Access not enabled at account level
+- Security groups allowing 0.0.0.0/0 ingress on management ports (22, 3389, 3306, 5432)
+- RDS instances publicly accessible
+- Elasticsearch domains with open access policies
+- Lambda functions invocable by any AWS account
+- SQS/SNS with overly permissive resource policies
+- ECR repositories with public access
+
+### C08 - Insecure Network Configuration
+- VPCs without proper subnet segmentation (public/private)
+- Resources in public subnets that should be private
+- Missing NAT gateways (direct internet access from private subnets)
+- VPC peering without proper route table restrictions
+- Security groups with overly broad egress rules
+- NACLs not restricting traffic
+- Missing VPC endpoints for AWS service access
+- Internet-facing load balancers for internal services
+
+### C09 - Insecure Data Storage & Processing
+- S3 buckets without versioning
+- S3 buckets without lifecycle policies
+- RDS without automated backups
+- DynamoDB without point-in-time recovery
+- EBS snapshots shared publicly
+- AMIs shared publicly
+- RDS snapshots shared publicly
+- Missing data classification tags
+
+### C10 - Insufficient Incident Response
+- No AWS Config rules for compliance monitoring
+- Missing automated remediation (Config rules, Lambda, EventBridge)
+- No Security Hub integration
+- Missing AWS Backup plans
+- No disaster recovery configurations
+- CloudWatch alarms not triggering SNS notifications
+- No evidence of incident response automation

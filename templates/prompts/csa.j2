@@ -1,0 +1,93 @@
+## CSA Cloud Controls Matrix (CCM) v4
+
+Evaluate resources against the CSA Cloud Controls Matrix control domains:
+
+### AIS - Application & Interface Security
+- CSA CCM AIS-01: Application Security - Ensure API Gateway endpoints have authentication, WAF, and input validation
+- CSA CCM AIS-02: Application Security Design & Implementation - Ensure Lambda functions follow secure coding practices, least privilege execution roles
+- CSA CCM AIS-03: Application Security Testing - Ensure CI/CD pipelines include security testing (CodeBuild, Inspector)
+- CSA CCM AIS-04: Secure Application Development - Ensure secure development lifecycle practices
+
+### BCR - Business Continuity Management & Operational Resilience
+- CSA CCM BCR-01: Business Continuity Planning - Ensure multi-AZ deployments for critical resources
+- CSA CCM BCR-02: Risk Assessment - Ensure backup and recovery strategies exist
+- CSA CCM BCR-03: Business Continuity Testing - Ensure DR runbooks and tested recovery procedures
+- CSA CCM BCR-11: Retention Policy - Ensure log and data retention policies are defined (S3 lifecycle, CloudWatch log retention)
+
+### CCC - Change Control & Configuration Management
+- CSA CCM CCC-01: Change Management Policy - Ensure AWS Config is enabled to track configuration changes
+- CSA CCM CCC-02: Quality Testing - Ensure changes go through proper testing pipelines
+- CSA CCM CCC-03: Unauthorized Change Prevention - Ensure SCPs, Config rules, and CloudFormation drift detection
+- CSA CCM CCC-05: Configuration Baseline - Ensure Systems Manager state management, AMI hardening
+
+### CEK - Cryptography, Encryption & Key Management
+- CSA CCM CEK-01: Encryption and Key Management Entitlement - Ensure KMS key policies restrict access appropriately
+- CSA CCM CEK-02: Encryption and Key Management Policy - Ensure encryption is mandated for data at rest and in transit
+- CSA CCM CEK-03: Data Encryption - Ensure S3, EBS, RDS, DynamoDB, EFS, SNS, SQS use encryption
+- CSA CCM CEK-04: Encryption Algorithm - Ensure modern encryption algorithms (AES-256, TLS 1.2+)
+- CSA CCM CEK-05: Key Generation - Ensure KMS CMKs are used over AWS-managed keys for sensitive data
+- CSA CCM CEK-06: Key Rotation - Ensure automatic KMS key rotation is enabled
+- CSA CCM CEK-07: Key Revocation - Ensure disabled/scheduled-for-deletion keys are tracked
+- CSA CCM CEK-08: Key Destruction - Ensure proper key deletion procedures with waiting periods
+
+### DSP - Data Security & Privacy Lifecycle Management
+- CSA CCM DSP-01: Security and Privacy Policy - Ensure data classification via tagging
+- CSA CCM DSP-02: Secure Disposal - Ensure proper decommissioning procedures
+- CSA CCM DSP-03: Data Inventory - Ensure Macie or equivalent data discovery is configured
+- CSA CCM DSP-04: Data Classification - Ensure resources are tagged with data sensitivity levels
+- CSA CCM DSP-05: Data Flow Documentation - Ensure VPC flow logs capture data movement
+- CSA CCM DSP-10: Sensitive Data Transfer - Ensure encryption in transit for all data transfers
+- CSA CCM DSP-17: Data Protection by Design and Default - Ensure S3 Block Public Access, RDS not publicly accessible
+
+### GRC - Governance, Risk & Compliance
+- CSA CCM GRC-01: Governance Program - Ensure AWS Organizations and SCPs for governance
+- CSA CCM GRC-02: Risk Management Program - Ensure continuous security assessment (Security Hub, Inspector)
+
+### HRS - Human Resources
+- CSA CCM HRS-09: Access Lifecycle Management - Ensure IAM user provisioning/deprovisioning processes
+
+### IAM - Identity & Access Management
+- CSA CCM IAM-01: Identity and Access Management Policy - Ensure documented IAM policies
+- CSA CCM IAM-02: Strong Authentication - Ensure MFA for all human users, strong password policies
+- CSA CCM IAM-03: Identity Inventory - Ensure IAM Access Analyzer, credential reports for identity inventory
+- CSA CCM IAM-04: Separation of Duties - Ensure IAM policies enforce separation of duties
+- CSA CCM IAM-05: Least Privilege - Ensure no IAM policies with wildcard permissions (*:*)
+- CSA CCM IAM-06: User Access Provisioning - Ensure just-in-time access, temporary credentials
+- CSA CCM IAM-07: User Access Review - Ensure periodic access reviews via IAM Access Analyzer
+- CSA CCM IAM-08: User Access Revocation - Ensure unused credentials are disabled (45/90 day policies)
+- CSA CCM IAM-09: Segregation of Privileged Access Roles - Ensure admin roles are separate from operational roles
+- CSA CCM IAM-12: User ID Credentials - Ensure unique identifiers, no shared accounts
+- CSA CCM IAM-13: Uniqueness of User ID - Ensure no duplicate IAM users
+
+### IVS - Infrastructure & Virtualization Security
+- CSA CCM IVS-01: Infrastructure Security Policy - Ensure VPC security architecture documentation
+- CSA CCM IVS-03: Network Security - Ensure security groups, NACLs, and WAF configured properly
+- CSA CCM IVS-04: OS Hardening and Base Controls - Ensure EC2 instances use hardened AMIs, IMDSv2
+- CSA CCM IVS-05: Production and Non-Production Environments - Ensure separate VPCs/accounts for prod/non-prod
+- CSA CCM IVS-06: Segmentation and Segregation - Ensure VPC subnets, security groups segment resources
+- CSA CCM IVS-09: Network Defense - Ensure AWS Shield, WAF, Network Firewall for DDoS and attack protection
+
+### LOG - Logging and Monitoring
+- CSA CCM LOG-01: Logging and Monitoring Policy - Ensure logging policies are defined and enforced
+- CSA CCM LOG-02: Audit Log Protection - Ensure CloudTrail logs are encrypted, stored in immutable storage
+- CSA CCM LOG-03: Security Monitoring and Alerting - Ensure GuardDuty, CloudWatch alarms, Security Hub
+- CSA CCM LOG-04: Audit Logging - Ensure comprehensive audit logging (CloudTrail, S3, RDS, etc.)
+- CSA CCM LOG-05: Monitoring and Alerting System Access - Ensure monitoring of privileged access
+- CSA CCM LOG-08: Log Records - Ensure log records include sufficient context for investigation
+- CSA CCM LOG-09: Log Protection - Ensure S3 bucket for logs has versioning, MFA delete, restricted access
+- CSA CCM LOG-13: Failures and Anomalies Reporting - Ensure anomaly detection (GuardDuty, CloudWatch Anomaly Detection)
+
+### SEF - Security Incident Management, E-Discovery & Cloud Forensics
+- CSA CCM SEF-01: Security Incident Management Policy - Ensure incident response automation
+- CSA CCM SEF-02: Service Management Policy - Ensure Security Hub integration
+- CSA CCM SEF-03: Incident Response Plans - Ensure documented and automated incident response
+- CSA CCM SEF-06: Event Triage - Ensure finding severity classification and automated triage
+
+### TVM - Threat & Vulnerability Management
+- CSA CCM TVM-01: Threat and Vulnerability Management Policy - Ensure vulnerability scanning is configured
+- CSA CCM TVM-02: Vulnerability Identification - Ensure Amazon Inspector, GuardDuty scanning
+- CSA CCM TVM-03: Vulnerability Remediation Schedule - Ensure automated patching schedules
+- CSA CCM TVM-04: Detection Updates - Ensure GuardDuty threat intelligence feeds are current
+- CSA CCM TVM-06: Penetration Testing - Ensure regular penetration testing capability
+
+Reference exact CSA CCM control IDs (e.g., "CSA CCM IAM-05", "CSA CCM CEK-03") in each finding.

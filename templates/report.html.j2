@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS Vulnerability Scan Report - {{ result.scan_id[:8] }}</title>
+<style>
+  :root{--critical:#dc2626;--high:#ea580c;--medium:#ca8a04;--low:#2563eb;--info:#6b7280}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#1e293b;line-height:1.6}
+  .container{max-width:1200px;margin:0 auto;padding:2rem}
+  h1{font-size:1.8rem;margin-bottom:.5rem}
+  h2{font-size:1.4rem;margin:2rem 0 1rem;border-bottom:2px solid #e2e8f0;padding-bottom:.5rem}
+  h3{font-size:1.1rem;margin:1.5rem 0 .5rem}
+  .meta{color:#64748b;margin-bottom:2rem}
+  .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin:1rem 0}
+  .card{background:#fff;border-radius:8px;padding:1.5rem;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .card h4{font-size:.85rem;color:#64748b;text-transform:uppercase;letter-spacing:.05em}
+  .card .value{font-size:2rem;font-weight:700;margin-top:.25rem}
+  .severity-CRITICAL{color:var(--critical)}.severity-HIGH{color:var(--high)}
+  .severity-MEDIUM{color:var(--medium)}.severity-LOW{color:var(--low)}.severity-INFO{color:var(--info)}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.75rem;font-weight:600;color:#fff}
+  .badge-CRITICAL{background:var(--critical)}.badge-HIGH{background:var(--high)}
+  .badge-MEDIUM{background:var(--medium)}.badge-LOW{background:var(--low)}.badge-INFO{background:var(--info)}
+  table{width:100%;border-collapse:collapse;margin:1rem 0}
+  th,td{text-align:left;padding:.75rem 1rem;border-bottom:1px solid #e2e8f0}
+  th{background:#f1f5f9;font-size:.85rem;text-transform:uppercase;letter-spacing:.05em}
+  tr:hover{background:#f8fafc}
+  .finding{background:#fff;border-radius:8px;padding:1.5rem;margin:1rem 0;box-shadow:0 1px 3px rgba(0,0,0,.1);border-left:4px solid #e2e8f0}
+  .finding-CRITICAL{border-left-color:var(--critical)}.finding-HIGH{border-left-color:var(--high)}
+  .finding-MEDIUM{border-left-color:var(--medium)}.finding-LOW{border-left-color:var(--low)}
+  .chain{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:1.5rem;margin:1rem 0}
+  .step{padding:.5rem 0 .5rem 1.5rem;border-left:2px solid #f59e0b;margin:.25rem 0}
+  code{background:#f1f5f9;padding:2px 6px;border-radius:4px;font-size:.85em}
+  .bar{height:24px;border-radius:4px;display:flex;overflow:hidden;margin:.5rem 0}
+  .bar span{display:block;height:100%}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>AWS Vulnerability Scan Report</h1>
+<div class="meta">
+  Scan ID: <code>{{ result.scan_id }}</code> |
+  Mode: {{ result.mode }} |
+  Started: {{ result.started_at }} |
+  Completed: {{ result.completed_at or "In Progress" }} |
+  Status: {{ result.status }}
+</div>
+
+<div class="summary-grid">
+  <div class="card"><h4>Total Resources</h4><div class="value">{{ result.resources | length }}</div></div>
+  <div class="card"><h4>Total Findings</h4><div class="value">{{ result.findings | length }}</div></div>
+  <div class="card"><h4>Attack Chains</h4><div class="value">{{ result.attack_chains | length }}</div></div>
+  <div class="card"><h4>Accounts Scanned</h4><div class="value">{{ result.accounts | length }}</div></div>
+</div>
+
+{% if severity_counts %}
+<h2>Severity Distribution</h2>
+<div class="bar">
+  {% for sev, count in severity_counts.items() %}
+  {% if count > 0 %}
+  <span class="badge-{{ sev }}" style="width:{{ (count / total_findings * 100) | round(1) }}%" title="{{ sev }}: {{ count }}"></span>
+  {% endif %}
+  {% endfor %}
+</div>
+<div class="summary-grid">
+  {% for sev, count in severity_counts.items() %}
+  <div class="card"><h4>{{ sev }}</h4><div class="value severity-{{ sev }}">{{ count }}</div></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if result.attack_chains %}
+<h2>Attack Chains ({{ result.attack_chains | length }})</h2>
+{% for chain in result.attack_chains %}
+<div class="chain">
+  <h3><span class="badge badge-{{ chain.severity.value }}">{{ chain.severity.value }}</span> {{ chain.title }}</h3>
+  <p>{{ chain.description }}</p>
+  <p><strong>Affected Resources:</strong> {{ chain.affected_resources | length }}</p>
+  {% for step in chain.steps %}
+  <div class="step"><strong>Step {{ step.order }}:</strong> [{{ step.service }}] {{ step.description }} <code>{{ step.resource_id }}</code></div>
+  {% endfor %}
+  {% if chain.mitigation %}<p style="margin-top:.5rem"><strong>Mitigation:</strong> {{ chain.mitigation }}</p>{% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+<h2>Findings by Service ({{ result.findings | length }} total)</h2>
+{% for service, findings in findings_by_service.items() %}
+<h3>{{ service }} ({{ findings | length }})</h3>
+{% for f in findings %}
+<div class="finding finding-{{ f.severity.value }}">
+  <span class="badge badge-{{ f.severity.value }}">{{ f.severity.value }}</span>
+  <strong>{{ f.title }}</strong><br>
+  <code>{{ f.resource_id }}</code> | {{ f.region }} | {{ f.account_id }}<br>
+  <p style="margin-top:.5rem">{{ f.description }}</p>
+  {% if f.standards %}<p><strong>Standards:</strong> {{ f.standards | join(', ') }}</p>{% endif %}
+  {% if f.recommendation %}<p><strong>Recommendation:</strong> {{ f.recommendation }}</p>{% endif %}
+  {% if f.attack_vector %}<p><strong>Attack Vector:</strong> {{ f.attack_vector }}</p>{% endif %}
+</div>
+{% endfor %}
+{% endfor %}
+
+<h2>Resource Inventory ({{ result.resources | length }} total)</h2>
+<table>
+<thead><tr><th>Service</th><th>Type</th><th>Resource ID</th><th>Name</th><th>Region</th><th>Account</th></tr></thead>
+<tbody>
+{% for r in result.resources %}
+<tr>
+  <td>{{ r.service }}</td>
+  <td>{{ r.resource_type }}</td>
+  <td><code>{{ r.resource_id }}</code></td>
+  <td>{{ r.resource_name }}</td>
+  <td>{{ r.region }}</td>
+  <td>{{ r.account_id }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+
+<div style="margin-top:3rem;padding-top:1rem;border-top:1px solid #e2e8f0;color:#94a3b8;font-size:.85rem">
+  Generated by AWS Vulnerability Scanner v0.1.0 | Standards: {{ result.standards | join(', ') }}
+</div>
+</div>
+</body>
+</html>
