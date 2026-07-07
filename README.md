@@ -13,7 +13,13 @@ Amazon Bedrock LLM 기반 AWS 환경 전체 자원 취약점 스캐너. AWS Orga
   - NIST SP 800-53 Rev 5
   - CSA Cloud Controls Matrix v4
   - Offensive Security (MITRE ATT&CK Cloud, Pacu, CloudGoat)
-- **공격 체이닝 탐지**: privilege escalation, lateral movement, data exfiltration, persistence, ransomware 경로 자동 식별
+- **결정론적 공격 경로 그래프 엔진** (신규): Bedrock 없이 오프라인으로 동작하는 PMapper/BloodHound 스타일 그래프 분석기. 수집된 구성만으로 **증명 가능한(provable)** 다단계 공격 체인을 산출합니다.
+  - IAM 권한상승: Rhino Security Labs 21종 privesc 기법 (CreatePolicyVersion, PassRole→EC2/Lambda/ECS/CloudFormation/Glue/CodeBuild/SageMaker, AttachRolePolicy, UpdateAssumeRolePolicy 등) 인코딩. PassRole은 대상 role의 서비스 신뢰 관계까지 검증.
+  - 네트워크 도달성: 인터넷(0.0.0.0/0 SG) → 퍼블릭 EC2(IMDSv1)/Lambda Function URL(NONE)/RDS Public → 내부 자원
+  - 크로스 계정/신뢰 경로: role trust policy 기반 외부·와일드카드 principal 신뢰 (confused deputy) 탐지
+  - 데이터 탈취 종착점: compute→IAM role→S3/Secrets/DynamoDB/KMS 실제 권한 평가
+  - 각 홉마다 MITRE ATT&CK 매핑, confidence, blast radius, entry point 산출
+- **공격 체이닝 (LLM)**: 결정론적 엔진을 보완하는 창의적 상관관계 분석. 두 결과는 중복 제거 후 병합.
 - **출력 포맷**: CSV (계정별 자원 인벤토리), JSON, HTML 보고서, S3 업로드
 - **두 가지 인터페이스**: FastAPI 웹 API + Typer CLI
 - **필터링**: 리전, 서비스, 서비스:리소스타입 단위 include/exclude
@@ -53,6 +59,12 @@ aws-vul-scanner list services
 aws-vul-scanner list regions
 aws-vul-scanner list accounts
 
+# 결정론적 공격 경로 그래프 분석 (오프라인, AWS/Bedrock 불필요)
+# 저장된 스캔 결과(findings.json 또는 리포트 디렉터리)에서 증명 가능한 공격 체인 산출
+aws-vul-scanner graph analyze reports/<scan-id>
+aws-vul-scanner graph analyze reports/<scan-id>/findings.json --min-severity HIGH
+aws-vul-scanner graph analyze resources.json --no-steps
+
 # 저장된 결과 재내보내기
 aws-vul-scanner export csv   reports/<scan-id>
 aws-vul-scanner export json  reports/<scan-id>
@@ -91,6 +103,8 @@ uvicorn aws_vul_scanner.api.app:create_app --factory --port 8000
 | `SCANNER_EXCLUDE_SERVICES` | - | 제외할 서비스 (`iam,vpc`) |
 | `SCANNER_EXCLUDE_RESOURCE_TYPES` | - | 제외할 리소스 타입 (`iam:role,ec2:subnet`) |
 | `SCANNER_MAX_CONCURRENT_BEDROCK` | `10` | Bedrock 동시 요청 수 |
+| `SCANNER_ENABLE_GRAPH_ENGINE` | `true` | 결정론적 공격 경로 그래프 엔진 (오프라인, 무료) |
+| `SCANNER_ENABLE_LLM_CHAINS` | `true` | LLM 기반 공격 체이닝 (Bedrock) |
 | `SCANNER_LOG_LEVEL` | `INFO` | 로그 레벨 |
 
 ## 출력 형식
@@ -127,17 +141,28 @@ reports/<scan-id>/
 {
   "chain_id": "uuid",
   "account_id": "199103129564",
-  "title": "Public S3 to Admin Privilege Escalation",
+  "title": "Internet → data exfiltration from db-creds",
   "severity": "CRITICAL",
-  "description": "...",
+  "description": "A 3-step attack path (...) results in reading sensitive data. ...",
   "steps": [
-    {"order": 1, "service": "s3", "resource_id": "...", "action": "Access public bucket", "description": "..."},
-    {"order": 2, "service": "iam", "resource_id": "...", "action": "Use leaked credentials", "description": "..."}
+    {"order": 1, "service": "ec2", "resource_id": "i-app", "action": "network_reachable", "description": "Instance has public IP ... IMDSv1 enabled", "technique": "public-ip+open-sg", "mitre": "T1190"},
+    {"order": 2, "service": "iam", "resource_id": "arn:aws:iam::...:role/AppRole", "action": "runs_as", "description": "EC2 instance runs with role AppRole", "technique": "instance-profile", "mitre": "T1078.004"},
+    {"order": 3, "service": "secretsmanager", "resource_id": "arn:...:secret:db-creds", "action": "can_access_data", "description": "Principal is permitted secretsmanager:GetSecretValue", "technique": "secretsmanager:GetSecretValue", "mitre": "T1552"}
   ],
-  "affected_resources": ["arn:...", "arn:..."],
-  "mitigation": "..."
+  "affected_resources": ["i-app", "arn:...:role/AppRole", "arn:...:secret:db-creds"],
+  "mitigation": "...",
+
+  "source": "deterministic",
+  "confidence": 1.0,
+  "fingerprint": "a1b2c3d4e5f6...",
+  "entry_point": "Internet (0.0.0.0/0)",
+  "objective": "data_exfiltration",
+  "mitre_techniques": ["T1078.004", "T1190", "T1552"],
+  "blast_radius": ["arn:...:secret:db-creds"]
 }
 ```
+
+`source` 는 `deterministic` (그래프 엔진, 증명 가능) 또는 `llm` (LLM 추론). `confidence` 는 0.0-1.0 이며, IAM Condition 등 미평가 요소가 있으면 낮아집니다.
 
 ## 아키텍처
 
@@ -152,9 +177,15 @@ reports/<scan-id>/
 │  1. SessionFactory (single / assume-role org)           │
 │  2. Collectors (19 services, per-region)                │
 │  3. ResourceAnalyzer (Bedrock concurrent batches)       │
-│  4. AttackChainAnalyzer (cross-resource correlation)    │
-│  5. Exporters (CSV / JSON / HTML / S3)                  │
+│  4. AttackPathEngine (결정론적 그래프, 오프라인)         │
+│  5. AttackChainAnalyzer (LLM 상관관계, 보완)            │
+│  6. Exporters (CSV / JSON / HTML / S3)                  │
 └─────────────────────────────────────────────────────────┘
+             │
+             ├──▶ AttackPathEngine (graph/, no external calls)
+             │      builder → privesc → network → data_access → paths
+             │      typed graph: principals/compute/data/network 노드,
+             │      assume/runs-as/privesc/reachable/data-access 엣지
              │
              ├──▶ Amazon Bedrock (Claude Sonnet 4.6)
              │      - system prompt: base_analysis.j2
@@ -190,9 +221,21 @@ src/aws_vul_scanner/
 ├── analyzers/
 │   ├── bedrock_client.py               # Bedrock invoke wrapper + retry
 │   ├── analyzer.py                     # 배치 병렬 실행 + 필터
-│   ├── attack_chain.py                 # 계정별 공격 체이닝 분석
+│   ├── attack_chain.py                 # LLM 공격 체이닝 (보완)
 │   ├── prompt_templates.py             # Jinja2 프롬프트 로더
 │   └── standards.py                    # 보안 기준 enum
+│
+├── graph/                              # 결정론적 공격 경로 엔진 (오프라인)
+│   ├── engine.py                       # AttackPathEngine 오케스트레이터
+│   ├── model.py                        # 타입 노드/엣지 그래프
+│   ├── iam_policy.py                   # IAM 정책 평가 (deny>allow, 와일드카드)
+│   ├── managed_policies.py             # AWS 관리형 정책 유효 statement 테이블
+│   ├── permissions.py                  # principal 유효 권한 해석
+│   ├── builder.py                      # 구조 엣지 (membership/assume/trust/runs-as)
+│   ├── privesc.py                      # IAM 권한상승 기법 카탈로그
+│   ├── network.py                      # 인터넷 도달성 분석
+│   ├── data_access.py                  # 데이터 종착점 접근 분석
+│   └── paths.py                        # 그래프 순회 → AttackChain
 │
 ├── exporters/
 │   ├── csv_exporter.py
@@ -214,6 +257,7 @@ src/aws_vul_scanner/
 │   ├── main.py
 │   ├── scan_cmd.py
 │   ├── export_cmd.py
+│   ├── graph_cmd.py                    # 오프라인 그래프 분석 명령
 │   └── list_cmd.py
 │
 └── utils/
@@ -240,7 +284,9 @@ src/aws_vul_scanner/
 pytest tests/
 ```
 
-47개 단위/통합 테스트 (collectors 제외, 모델·exporter·analyzer·API·CLI).
+89개 단위/통합 테스트. 그래프 엔진은 합성 픽스처 환경(CloudGoat 스타일 알려진 취약 구성)에 대해
+실제 입력→기대 출력으로 검증합니다 (`tests/unit/graph/`): IAM 정책 평가, 권한상승 기법, 네트워크 도달성,
+크로스 계정 신뢰, 데이터 탈취 경로, 그리고 안전한 구성에서 오탐이 없음(negative case)까지.
 
 ## 제한 사항
 

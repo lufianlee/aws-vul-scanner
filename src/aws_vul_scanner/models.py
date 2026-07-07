@@ -53,6 +53,24 @@ class AttackChain(BaseModel):
     affected_resources: list[str] = Field(default_factory=list)
     mitigation: str = ""
 
+    # --- Deterministic graph-engine enrichment (optional; defaults keep
+    # backward compatibility with the LLM-only chain producer). ---
+    source: Literal["deterministic", "llm"] = "llm"
+    # 0.0-1.0. Deterministic chains are proven from configuration, so they
+    # carry high confidence; LLM chains default to a lower prior.
+    confidence: float = 0.5
+    # Stable identity of the path so re-scans can dedupe / diff.
+    fingerprint: str | None = None
+    # Where the attacker starts (e.g. "internet", an external principal ARN).
+    entry_point: str | None = None
+    # Terminal objective category: privilege_escalation, data_exfiltration,
+    # lateral_movement, persistence, cross_account.
+    objective: str | None = None
+    # MITRE ATT&CK Cloud technique IDs touched by the chain (e.g. "T1078.004").
+    mitre_techniques: list[str] = Field(default_factory=list)
+    # ARNs an attacker gains control of / can read once the chain completes.
+    blast_radius: list[str] = Field(default_factory=list)
+
 
 class AttackStep(BaseModel):
     order: int
@@ -60,6 +78,14 @@ class AttackStep(BaseModel):
     service: str
     action: str
     description: str
+
+    # --- Deterministic graph-engine enrichment (optional). ---
+    # Named technique for this hop (e.g. "iam:CreatePolicyVersion privesc").
+    technique: str | None = None
+    # The concrete IAM action / edge type that makes this hop possible.
+    permission: str | None = None
+    # MITRE ATT&CK technique for this hop.
+    mitre: str | None = None
 
 
 AttackChain.model_rebuild()

@@ -79,11 +79,50 @@ class Scanner:
         result.findings.extend(findings)
         logger.info("analysis_complete", findings_count=len(findings))
 
-        if findings:
+        # 1) Deterministic attack-path graph engine (offline, always cheap).
+        #    Runs on raw resource configuration, independent of LLM findings.
+        deterministic: list = []
+        if self.settings.enable_graph_engine:
+            deterministic = self._run_graph_engine(result.resources)
+            result.attack_chains.extend(deterministic)
+            logger.info("graph_engine_complete", chains_count=len(deterministic))
+
+        # 2) LLM correlation (Bedrock) as a complementary, creative pass.
+        if findings and self.settings.enable_llm_chains:
             chain_analyzer = AttackChainAnalyzer(self.settings)
-            chains = await chain_analyzer.analyze(findings, result.resources)
-            result.attack_chains.extend(chains)
-            logger.info("attack_chain_analysis_complete", chains_count=len(chains))
+            llm_chains = await chain_analyzer.analyze(findings, result.resources)
+            merged = self._merge_chains(deterministic, llm_chains)
+            result.attack_chains.extend(merged)
+            logger.info("attack_chain_analysis_complete", chains_count=len(merged))
+
+    @staticmethod
+    def _run_graph_engine(resources: list) -> list:
+        from aws_vul_scanner.graph import AttackPathEngine
+
+        try:
+            return AttackPathEngine().analyze(resources)
+        except Exception as exc:  # never let the engine sink a whole scan
+            logger.warning("graph_engine_failed", error=str(exc))
+            return []
+
+    @staticmethod
+    def _merge_chains(deterministic: list, llm_chains: list) -> list:
+        """Keep LLM chains that don't duplicate a proven deterministic chain.
+
+        Deterministic chains are authoritative (already added by the caller);
+        an LLM chain that covers the same resource set and objective is dropped
+        to avoid double-reporting the same path with lower confidence.
+        """
+        det_keys = {
+            (c.objective, frozenset(c.affected_resources)) for c in deterministic
+        }
+        kept = []
+        for c in llm_chains:
+            key = (c.objective, frozenset(c.affected_resources))
+            if key in det_keys:
+                continue
+            kept.append(c)
+        return kept
 
     def run(
         self,

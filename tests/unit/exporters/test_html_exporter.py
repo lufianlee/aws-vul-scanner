@@ -38,3 +38,44 @@ class TestHtmlExporter:
         path = export_html(result, tmp_path / "empty.html")
         content = path.read_text()
         assert "Total Resources" in content
+
+    def test_export_renders_deterministic_chain_metadata(self, tmp_path):
+        from aws_vul_scanner.models import (
+            AttackChain,
+            AttackStep,
+            ScanResult,
+            SeverityLevel,
+        )
+
+        chain = AttackChain(
+            account_id="111111111111",
+            title="Internet -> administrator via AppRole",
+            description="Proven path.",
+            severity=SeverityLevel.CRITICAL,
+            steps=[
+                AttackStep(
+                    order=1,
+                    resource_id="i-app",
+                    service="ec2",
+                    action="network_reachable",
+                    description="public instance",
+                    technique="public-ip+open-sg",
+                    mitre="T1190",
+                )
+            ],
+            source="deterministic",
+            confidence=0.9,
+            entry_point="Internet (0.0.0.0/0)",
+            objective="privilege_escalation",
+            mitre_techniques=["T1190", "T1548"],
+            blast_radius=["arn:aws:iam::111111111111:root (full administrative control)"],
+        )
+        result = ScanResult(status="completed", attack_chains=[chain])
+        content = export_html(result, tmp_path / "chain.html").read_text()
+
+        assert "PROVEN" in content
+        assert "confidence 90%" in content
+        assert "privilege escalation" in content
+        assert "T1190" in content
+        assert "Blast radius" in content
+        assert "Internet (0.0.0.0/0)" in content

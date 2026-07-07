@@ -4,6 +4,7 @@ import typer
 
 from aws_vul_scanner.cli.callbacks import common_options
 from aws_vul_scanner.cli.export_cmd import export_app
+from aws_vul_scanner.cli.graph_cmd import graph_app
 from aws_vul_scanner.cli.list_cmd import list_app
 from aws_vul_scanner.cli.scan_cmd import scan_app
 
@@ -16,6 +17,7 @@ app = typer.Typer(
 app.add_typer(scan_app, name="scan")
 app.add_typer(export_app, name="export")
 app.add_typer(list_app, name="list")
+app.add_typer(graph_app, name="graph")
 
 
 @app.callback()

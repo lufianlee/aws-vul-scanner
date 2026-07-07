@@ -9,7 +9,7 @@ class TestSettings:
         s = Settings()
         assert s.mode == "single"
         assert s.org_role_name == "OrganizationAccountAccessRole"
-        assert s.max_concurrent_bedrock == 5
+        assert s.max_concurrent_bedrock == 10
         assert s.log_level == "INFO"
 
     def test_standards_list(self):

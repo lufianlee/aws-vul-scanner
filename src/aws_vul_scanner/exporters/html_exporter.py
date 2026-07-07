@@ -84,10 +84,18 @@ FALLBACK_TEMPLATE = """<!DOCTYPE html>
 {% for chain in result.attack_chains %}
 <div class="chain">
   <h3><span class="badge badge-{{ chain.severity.value }}">{{ chain.severity.value }}</span> {{ chain.title }}</h3>
+  <p>
+    {% if chain.source == "deterministic" %}<span class="badge" style="background:#065f46;color:#fff">PROVEN · graph</span>{% else %}<span class="badge" style="background:#7c3aed;color:#fff">LLM</span>{% endif %}
+    {% if chain.objective %}<span class="badge" style="background:#334155;color:#fff">{{ chain.objective | replace("_", " ") }}</span>{% endif %}
+    <span class="badge" style="background:#475569;color:#fff">confidence {{ (chain.confidence * 100) | round | int }}%</span>
+    {% if chain.entry_point %}<span class="badge" style="background:#b45309;color:#fff">entry: {{ chain.entry_point }}</span>{% endif %}
+  </p>
   <p>{{ chain.description }}</p>
+  {% if chain.mitre_techniques %}<p><strong>MITRE ATT&CK:</strong> {{ chain.mitre_techniques | join(', ') }}</p>{% endif %}
   {% for step in chain.steps %}
-  <div class="step"><strong>Step {{ step.order }}:</strong> [{{ step.service }}] {{ step.description }} <code>{{ step.resource_id }}</code></div>
+  <div class="step"><strong>Step {{ step.order }}:</strong> [{{ step.service }}] {{ step.description }}{% if step.technique %} <em>({{ step.technique }}{% if step.mitre %} · {{ step.mitre }}{% endif %})</em>{% endif %} <code>{{ step.resource_id }}</code></div>
   {% endfor %}
+  {% if chain.blast_radius %}<p><strong>Blast radius:</strong> {{ chain.blast_radius | join('; ') }}</p>{% endif %}
   {% if chain.mitigation %}<p><strong>Mitigation:</strong> {{ chain.mitigation }}</p>{% endif %}
 </div>
 {% endfor %}
